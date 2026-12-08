@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/atlassian/terraform-provider-atlassian-operations/internal/dto"
 	"github.com/atlassian/terraform-provider-atlassian-operations/internal/httpClient"
@@ -110,6 +111,12 @@ func (r *ServiceResource) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 
+	// The API can return the stakeholders in a different order than planned.
+	// ServiceDto now holds the response, so compare it with a fresh copy of the plan.
+	if plannedDto, plannedDiags := ServiceModelToDto(ctx, &data, r.clientConfiguration.GetCloudId()); !plannedDiags.HasError() {
+		normalizeStakeholdersOrder(plannedDto, ServiceDto)
+	}
+
 	// Update state with response
 	modelPtr, diags := ServiceDtoToModel(ctx, ServiceDto)
 	if diags.HasError() {
@@ -164,6 +171,11 @@ func (r *ServiceResource) Read(ctx context.Context, req resource.ReadRequest, re
 		tflog.Error(ctx, fmt.Sprintf("Client Error. Unable to read JSM service, got error: %s", err))
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read JSM service or to parse received data, got error: %s", err))
 		return
+	}
+
+	// The API can return the stakeholders in a different order than they have in state.
+	if stateDto, stateDiags := ServiceModelToDto(ctx, &data, r.clientConfiguration.GetCloudId()); !stateDiags.HasError() {
+		normalizeStakeholdersOrder(stateDto, &ServiceDto)
 	}
 
 	modelPtr, diags := ServiceDtoToModel(ctx, &ServiceDto)
@@ -221,6 +233,12 @@ func (r *ServiceResource) Update(ctx context.Context, req resource.UpdateRequest
 		tflog.Error(ctx, fmt.Sprintf("Client Error. Unable to update JSM service, got error: %s", err))
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to update JSM service, got error: %s", err))
 		return
+	}
+
+	// The API can return the stakeholders in a different order than planned.
+	// ServiceDto now holds the response, so compare it with a fresh copy of the plan.
+	if plannedDto, plannedDiags := ServiceModelToDto(ctx, &data, r.clientConfiguration.GetCloudId()); !plannedDiags.HasError() {
+		normalizeStakeholdersOrder(plannedDto, ServiceDto)
 	}
 
 	modelPtr, diags := ServiceDtoToModel(ctx, ServiceDto)
@@ -282,4 +300,31 @@ func (r *ServiceResource) ImportState(ctx context.Context, req resource.ImportSt
 		return
 	}
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
+}
+
+// normalizeStakeholdersOrder puts the stakeholder users in received back in the order they have in planned (the
+// plan, or the state on read) when both hold the same users. The JSM services API can return them in its own order,
+// and Terraform treats a list in a different order as a different value. If the users differ, received is left
+// unchanged so that the change still shows up in the plan.
+func normalizeStakeholdersOrder(planned, received *dto.ServiceDto) {
+	if planned == nil || received == nil || planned.Stakeholders == nil || received.Stakeholders == nil {
+		return
+	}
+	plannedUsers, receivedUsers := planned.Stakeholders.Users, received.Stakeholders.Users
+	if len(plannedUsers) != len(receivedUsers) {
+		return
+	}
+
+	receivedUserCounts := make(map[string]int, len(receivedUsers))
+	for _, user := range receivedUsers {
+		receivedUserCounts[user]++
+	}
+	for _, user := range plannedUsers {
+		if receivedUserCounts[user] == 0 {
+			return
+		}
+		receivedUserCounts[user]--
+	}
+
+	received.Stakeholders.Users = slices.Clone(plannedUsers)
 }
