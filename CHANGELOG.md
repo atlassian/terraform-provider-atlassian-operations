@@ -1,3 +1,9 @@
+## v2.2.1
+
+#### Product:
+
+- Fix to JSDCLOUD-20039. Fixed atlassian-operations_service failing with "Provider produced inconsistent result after apply", and showing a diff on later plans, when the JSM API returns stakeholders.users in a different order than configured. When the API returns the same users in a different order, the provider now keeps the configured order; if the users differ, the change still shows in the plan. No configuration changes or migration are required. If an earlier apply failed with this error, the first plan after upgrading may show a one-time reorder of stakeholders.users; applying it once clears it.
+
 ## v2.2.0
 
 - Added opt-in `atlassian-operations_policy_ordering` for coordinated team/global alert policies and team notification policies, with drift detection, import, and non-destructive removal. Existing policy resources and their ordering behavior are unchanged; no migration is required. When opting in, omit top-level `order` on the referenced policies and configure their positions only in the ordering resource.
