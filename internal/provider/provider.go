@@ -34,7 +34,7 @@ func New(version string) func() provider.Provider {
 // atlassianOpsProvider is the provider implementation.
 type atlassianOpsProvider struct {
 	// version is set to the provider version on release, "dev" when the
-	// provider is built and ran locally, and "test" when running acceptance
+	// provider is built and run locally, and "test" when running acceptance
 	// testing.
 	version string
 }
@@ -54,7 +54,7 @@ func (p *atlassianOpsProvider) Schema(_ context.Context, _ provider.SchemaReques
 	}
 }
 
-// Configure prepares a atlassian-operations API clientConfiguration for data sources and resources.
+// Configure prepares an atlassian-operations API clientConfiguration for data sources and resources.
 func (p *atlassianOpsProvider) Configure(ctx context.Context, req provider.ConfigureRequest, resp *provider.ConfigureResponse) {
 	tflog.Info(ctx, "Configuring atlassian-operations provider")
 

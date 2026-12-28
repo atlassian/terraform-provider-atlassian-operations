@@ -282,7 +282,7 @@ var AlertPolicyResourceAttributes = map[string]schema.Attribute{
 	"priority_value": schema.StringAttribute{
 		Optional:    true,
 		Computed:    true,
-		Description: "If update priorty is enabled, this is the value to set the priority to",
+		Description: "If update priority is enabled, this is the value to set the priority to",
 		Validators: []validator.String{
 			stringvalidator.OneOf("P1", "P2", "P3", "P4", "P5"),
 		},
